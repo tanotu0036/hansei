@@ -144,10 +144,15 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 .daily-input{width:100%;padding:10px 12px;border:1px solid #c4d4e8;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1e3a5f;outline:none;}
 .daily-input:focus{border-color:#1e3a5f;}
 .daily-table{width:100%;border-collapse:collapse;margin-bottom:16px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #c4d4e8;}
-.daily-table th{background:#1e3a5f;color:#f5edd6;padding:10px 8px;font-size:12px;font-weight:600;text-align:left;}
-.daily-table td{padding:6px 8px;border-bottom:1px solid #e8e0d0;vertical-align:top;font-size:13px;}
+.daily-table th{background:#1e3a5f;color:#f5edd6;padding:10px 8px;font-size:12px;font-weight:600;text-align:left;border-right:1px solid #2c5282;position:relative;user-select:none;}
+.daily-table th:last-child{border-right:none;}
+.daily-table td{padding:6px 8px;border-bottom:1px solid #e8e0d0;border-right:1px solid #e8e0d0;vertical-align:top;font-size:13px;}
+.daily-table td:last-child{border-right:none;}
 .daily-table tr:last-child td{border-bottom:none;}
 .daily-table tr:hover td{background:#fdfaf3;}
+/* リサイズハンドル */
+.col-resizer{position:absolute;right:0;top:0;width:6px;height:100%;cursor:col-resize;z-index:1;}
+.col-resizer:hover,.col-resizer.resizing{background:rgba(201,184,118,0.5);}
 .daily-row-input{width:100%;border:none;outline:none;font-size:13px;font-family:inherit;background:transparent;color:#1c1c1e;resize:none;min-height:32px;}
 .daily-row-actions{display:flex;gap:4px;align-items:center;}
 .daily-row-btn{padding:4px 8px;border:none;border-radius:6px;font-size:11px;cursor:pointer;white-space:nowrap;}
@@ -405,11 +410,12 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
         <input class="daily-input" id="dh-title" placeholder="行事名（例：進級・入園式）" style="font-size:16px;font-weight:600;">
       </div>
       <input class="daily-input" id="dh-date" placeholder="実施日（例：2026年4月1日（水））">
-      <input class="daily-input" id="dh-mc" placeholder="司会者">
+      <div class="daily-header-full">
+        <input class="daily-input" id="dh-charge" placeholder="行事担当者名">
+      </div>
       <!-- 園内のみ -->
       <div id="dh-indoor-fields" style="display:contents;">
         <input class="daily-input" id="dh-place" placeholder="場所">
-        <input class="daily-input" id="dh-charge" placeholder="担当保育者">
       </div>
       <!-- 園外のみ -->
       <div id="dh-outdoor-fields" style="display:none;grid-column:1/-1;">
@@ -421,7 +427,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
             <input class="daily-input" id="dh-outdoor-address" placeholder="住所">
           </div>
           <input class="daily-input" id="dh-outdoor-tel" placeholder="電話番号">
-          <input class="daily-input" id="dh-charge" placeholder="担当保育者">
+          <input class="daily-input" id="dh-outdoor-contact" placeholder="担当者名（行き先の担当者）">
           <div class="daily-header-full">
             <input class="daily-input" id="dh-outdoor-note" placeholder="備考（例：駐車場情報、入場料など）">
           </div>
@@ -1510,7 +1516,6 @@ function openDailyEdit(daily) {
     setVenueType(venueType);
     $$('dh-title').value = h.title || currentDailyEvent.name;
     $$('dh-date').value = h.date || '';
-    $$('dh-mc').value = h.mc || '';
     $$('dh-place').value = h.place || '';
     $$('dh-charge').value = h.charge || '';
     $$('dh-class').value = h.targetClass || '';
@@ -1522,6 +1527,7 @@ function openDailyEdit(daily) {
     var oa = $$('dh-outdoor-address'); if(oa) oa.value = h.outdoorAddress || '';
     var ot = $$('dh-outdoor-tel'); if(ot) ot.value = h.outdoorTel || '';
     var on2 = $$('dh-outdoor-note'); if(on2) on2.value = h.outdoorNote || '';
+    var oc = $$('dh-outdoor-contact'); if(oc) oc.value = h.outdoorContact || '';
     dailyRows = daily.rows ? daily.rows.slice() : [];
   } else {
     dailyType = 'simple';
@@ -1532,8 +1538,8 @@ function openDailyEdit(daily) {
     var colSetting2 = $$('detail-col-setting');
     if (colSetting2) colSetting2.style.display = 'none';
     $$('dh-title').value = currentDailyEvent ? currentDailyEvent.name : '';
-    ['dh-date','dh-mc','dh-place','dh-charge','dh-class','dh-cost','dh-prepare','dh-actual-cost',
-     'dh-outdoor-place','dh-outdoor-address','dh-outdoor-tel','dh-outdoor-note'].forEach(function(id){ var el=$$(id); if(el) el.value=''; });
+    ['dh-date','dh-place','dh-charge','dh-class','dh-cost','dh-prepare','dh-actual-cost',
+     'dh-outdoor-place','dh-outdoor-address','dh-outdoor-tel','dh-outdoor-contact','dh-outdoor-note'].forEach(function(id){ var el=$$(id); if(el) el.value=''; });
     dailyRows = [];
   }
   renderDailyColsList();
@@ -1579,12 +1585,35 @@ function renderDailyRows() {
   colDefs.push('内容');
   colDefs.push('備考');
   colDefs.push('');
-  colDefs.forEach(function(h) {
+  colDefs.forEach(function(h, ci) {
     var th = document.createElement('th');
     th.textContent = h;
     if (h==='時間') th.style.width='65px';
     else if (h==='備考') th.style.width='28%';
     else if (h==='') th.style.width='75px';
+    // リサイズハンドル（最後の操作列以外）
+    if (h !== '') {
+      var resizer = document.createElement('div');
+      resizer.className = 'col-resizer';
+      resizer.addEventListener('mousedown', function(e) {
+        e.preventDefault();
+        var startX = e.clientX;
+        var startW = th.offsetWidth;
+        resizer.classList.add('resizing');
+        function onMove(e) {
+          var newW = Math.max(40, startW + e.clientX - startX);
+          th.style.width = newW + 'px';
+        }
+        function onUp() {
+          resizer.classList.remove('resizing');
+          document.removeEventListener('mousemove', onMove);
+          document.removeEventListener('mouseup', onUp);
+        }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+      th.appendChild(resizer);
+    }
     headerRow.appendChild(th);
   });
   thead.appendChild(headerRow);
@@ -1608,7 +1637,7 @@ function renderDailyRows() {
       var timeInput = document.createElement('input');
       timeInput.className = 'daily-row-input';
       timeInput.value = row.time||'';
-      timeInput.placeholder = '10:00';
+      timeInput.placeholder = '';
       timeInput.oninput = (function(i){ return function(){ dailyRows[i].time=this.value; }; })(idx);
       timeTd.appendChild(timeInput);
       tr.appendChild(timeTd);
@@ -1621,7 +1650,7 @@ function renderDailyRows() {
           var extraTA = document.createElement('textarea');
           extraTA.className = 'daily-row-input daily-row-content';
           extraTA.value = (row.extra && row.extra[ci]) || '';
-          extraTA.placeholder = col+'...';
+          extraTA.placeholder = '';
           extraTA.rows = 2;
           extraTA.oninput = (function(i, c){ return function(){
             if (!dailyRows[i].extra) dailyRows[i].extra = dailyCols.map(function(){ return ''; });
@@ -1638,7 +1667,7 @@ function renderDailyRows() {
       var contentTA = document.createElement('textarea');
       contentTA.className = 'daily-row-input daily-row-content';
       contentTA.value = row.content||'';
-      contentTA.placeholder = '内容を入力...';
+      contentTA.placeholder = '';
       contentTA.rows = 2;
       contentTA.oninput = (function(i){ return function(){
         dailyRows[i].content=this.value;
@@ -1652,7 +1681,7 @@ function renderDailyRows() {
       var noteTA = document.createElement('textarea');
       noteTA.className = 'daily-row-input';
       noteTA.value = row.note||'';
-      noteTA.placeholder = '備考...';
+      noteTA.placeholder = '';
       noteTA.rows = 2;
       noteTA.oninput = (function(i){ return function(){
         dailyRows[i].note=this.value;
@@ -1687,7 +1716,7 @@ function renderDailyRows() {
 function saveDaily() {
   var err = $$('daily-edit-err');
   if(err) err.textContent = '';
-  var opEl=$$('dh-outdoor-place'), oaEl=$$('dh-outdoor-address'), otEl=$$('dh-outdoor-tel'), onEl=$$('dh-outdoor-note');
+  var opEl=$$('dh-outdoor-place'), oaEl=$$('dh-outdoor-address'), otEl=$$('dh-outdoor-tel'), onEl=$$('dh-outdoor-note'), ocEl=$$('dh-outdoor-contact');
   var header = {
     type: dailyType,
     cols: dailyCols.slice(),
@@ -1704,6 +1733,7 @@ function saveDaily() {
     outdoorPlace: opEl ? opEl.value.trim() : '',
     outdoorAddress: oaEl ? oaEl.value.trim() : '',
     outdoorTel: otEl ? otEl.value.trim() : '',
+    outdoorContact: ($$('dh-outdoor-contact') ? $$('dh-outdoor-contact').value.trim() : ''),
     outdoorNote: onEl ? onEl.value.trim() : '',
   };
   api({action:'saveDaily', event:currentDailyEvent.name, headerJson:JSON.stringify(header), rowsJson:JSON.stringify(dailyRows)}).then(function(d) {
@@ -1763,12 +1793,12 @@ function previewDaily() {
   out += '<div class="daily-preview-title">【　'+escH(h.title)+'　】</div>';
   out += '<div style="text-align:right;font-size:12px;color:#555;margin-bottom:6px;">';
   if(h.date) out += escH(h.date)+'<br>';
-  if(h.mc) out += '司会：'+escH(h.mc)+'<br>';
   if(h.charge) out += '担当：'+escH(h.charge)+'<br>';
   if(h.venueType==='outdoor') {
     if(h.outdoorPlace) out += '場所：'+escH(h.outdoorPlace)+'<br>';
     if(h.outdoorAddress) out += '住所：'+escH(h.outdoorAddress)+'<br>';
     if(h.outdoorTel) out += 'TEL：'+escH(h.outdoorTel)+'<br>';
+    if(h.outdoorContact) out += '担当者名：'+escH(h.outdoorContact)+'<br>';
     if(h.outdoorNote) out += escH(h.outdoorNote)+'<br>';
   } else {
     if(h.place) out += '場所：'+escH(h.place)+'<br>';
