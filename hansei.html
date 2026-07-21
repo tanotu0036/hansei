@@ -143,6 +143,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 .daily-header-full{grid-column:1/-1;}
 .daily-input{width:100%;padding:10px 12px;border:1px solid #c4d4e8;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1e3a5f;outline:none;}
 .daily-input:focus{border-color:#1e3a5f;}
+.daily-input[rows]{overflow:hidden;}
 .daily-table{width:100%;border-collapse:collapse;margin-bottom:16px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #c4d4e8;}
 .daily-table th{background:#1e3a5f;color:#f5edd6;padding:10px 8px;font-size:12px;font-weight:600;text-align:left;border-right:1px solid #2c5282;position:relative;user-select:none;}
 .daily-table th:last-child{border-right:none;}
@@ -429,7 +430,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
           <input class="daily-input" id="dh-outdoor-tel" placeholder="電話番号">
           <input class="daily-input" id="dh-outdoor-contact" placeholder="担当者名（行き先の担当者）">
           <div class="daily-header-full">
-            <input class="daily-input" id="dh-outdoor-note" placeholder="備考（例：駐車場情報、入場料など）">
+            <textarea class="daily-input" id="dh-outdoor-note" placeholder="備考（例：駐車場情報、入場料など）" rows="2" style="resize:none;overflow:hidden;"></textarea>
           </div>
         </div>
       </div>
@@ -437,7 +438,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
         <input class="daily-input" id="dh-class" placeholder="対象クラス（例：全クラス）">
       </div>
       <div class="daily-header-full">
-        <textarea class="daily-input" id="dh-cost" placeholder="費用（例：入園料（大人290円×56名＝16,240円）&#10;アンパンマンジュース（1,593円）&#10;合計 17,833円）" rows="3" style="resize:none;"></textarea>
+        <textarea class="daily-input" id="dh-cost" placeholder="費用（例：入園料（大人290円×56名＝16,240円）&#10;アンパンマンジュース（1,593円）&#10;合計 17,833円）" rows="3" style="resize:none;overflow:hidden;"></textarea>
       </div>
       <div class="daily-header-full">
         <input class="daily-input" id="dh-prepare" placeholder="準備するもの">
@@ -1544,6 +1545,7 @@ function openDailyEdit(daily) {
   }
   renderDailyColsList();
   renderDailyRows();
+  setTimeout(initDailyHeaderAutoResize, 50);
   showScreen('s-daily-edit');
 }
 
@@ -1837,6 +1839,20 @@ function previewDaily() {
   out += '</div></div>';
   $$('daily-preview-content').innerHTML = out;
   showScreen('s-daily-preview');
+}
+
+
+function autoResizeTA(ta) {
+  ta.style.height = 'auto';
+  ta.style.height = ta.scrollHeight + 'px';
+}
+function initDailyHeaderAutoResize() {
+  ['dh-cost','dh-outdoor-note'].forEach(function(id) {
+    var el = $$(id);
+    if (!el) return;
+    el.addEventListener('input', function(){ autoResizeTA(this); });
+    autoResizeTA(el); // 既存値があればリサイズ
+  });
 }
 
 function escH(str) {
