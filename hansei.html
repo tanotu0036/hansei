@@ -137,6 +137,50 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 .type-toggle button.active{background:#fff;color:#1c1c1e;font-weight:600;}
 .legend{display:flex;gap:12px;margin-bottom:10px;font-size:12px;color:#8e8e93;align-items:center;}
 .legend-dot{width:10px;height:10px;border-radius:2px;flex-shrink:0;}
+
+/* ===== デイリー ===== */
+.daily-header-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;}
+.daily-header-full{grid-column:1/-1;}
+.daily-input{width:100%;padding:10px 12px;border:1px solid #c4d4e8;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1e3a5f;outline:none;}
+.daily-input:focus{border-color:#1e3a5f;}
+.daily-table{width:100%;border-collapse:collapse;margin-bottom:16px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #c4d4e8;}
+.daily-table th{background:#1e3a5f;color:#f5edd6;padding:10px 8px;font-size:12px;font-weight:600;text-align:left;}
+.daily-table td{padding:6px 8px;border-bottom:1px solid #e8e0d0;vertical-align:top;font-size:13px;}
+.daily-table tr:last-child td{border-bottom:none;}
+.daily-table tr:hover td{background:#fdfaf3;}
+.daily-row-input{width:100%;border:none;outline:none;font-size:13px;font-family:inherit;background:transparent;color:#1c1c1e;resize:none;min-height:32px;}
+.daily-row-actions{display:flex;gap:4px;align-items:center;}
+.daily-row-btn{padding:4px 8px;border:none;border-radius:6px;font-size:11px;cursor:pointer;white-space:nowrap;}
+.daily-row-btn.up,.daily-row-btn.down{background:#eef3f9;color:#1e3a5f;}
+.daily-row-btn.del{background:#fff0ef;color:#ff3b30;}
+.daily-add-row{display:flex;gap:8px;margin-bottom:12px;}
+.daily-add-row button{padding:10px 16px;background:#eef3f9;color:#1e3a5f;border:1px solid #c4d4e8;border-radius:8px;font-size:13px;cursor:pointer;flex:1;}
+.daily-add-row button:active{background:#d6e4f5;}
+.daily-type-toggle{display:flex;gap:8px;margin-bottom:16px;}
+.daily-type-btn{flex:1;padding:12px;border:1.5px solid #c4d4e8;border-radius:10px;font-size:14px;font-weight:500;color:#8e8e93;background:#fff;cursor:pointer;text-align:center;}
+.daily-type-btn.active{background:#1e3a5f;color:#f5edd6;border-color:#1e3a5f;}
+.daily-copy-item{background:#fff;border:1px solid #c4d4e8;border-radius:10px;padding:12px 14px;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;}
+.daily-copy-item:active{background:#eef3f9;}
+.daily-copy-name{font-size:14px;font-weight:500;color:#1e3a5f;}
+.daily-copy-meta{font-size:11px;color:#8e8e93;}
+.daily-copy-arrow{font-size:18px;color:#c4d4e8;}
+/* 印刷プレビュー */
+.daily-preview{background:#fff;border:1px solid #c4d4e8;border-radius:10px;padding:20px;margin-bottom:16px;}
+.daily-preview-title{font-size:18px;font-weight:700;text-align:center;margin-bottom:4px;color:#1c1c1e;}
+.daily-preview-meta{font-size:12px;color:#555;margin-bottom:12px;}
+.daily-preview-meta span{margin-right:16px;}
+.daily-preview-table{width:100%;border-collapse:collapse;font-size:12px;}
+.daily-preview-table th{background:#1e3a5f;color:#f5edd6;padding:6px 8px;text-align:left;font-size:11px;}
+.daily-preview-table td{padding:6px 8px;border:1px solid #c4d4e8;vertical-align:top;}
+.daily-preview-table tr:nth-child(even) td{background:#fdfaf3;}
+.daily-preview-hansei{margin-top:12px;border:1px solid #c4d4e8;border-radius:6px;padding:10px 12px;font-size:12px;line-height:1.7;}
+.daily-preview-hansei-title{font-weight:700;margin-bottom:6px;color:#1e3a5f;}
+@media print{
+  .no-print{display:none!important;}
+  body{background:#fff;}
+  .daily-preview{border:none;padding:0;}
+  .daily-preview-table th{background:#333!important;color:#fff!important;-webkit-print-color-adjust:exact;}
+}
 </style>
 </head>
 <body>
@@ -312,6 +356,113 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 
 </div>
 
+
+<!-- デイリー一覧画面 -->
+<div id="s-daily-list" class="screen">
+  <div class="navbar">
+    <div class="back" onclick="goHome()">‹ 行事一覧</div>
+    <div class="navbar-title" id="daily-list-title">デイリー</div>
+  </div>
+  <div class="content">
+    <div class="cls-progress-card" style="margin-bottom:16px;">
+      <div class="cls-progress-title">行事</div>
+      <div style="font-size:16px;font-weight:600;color:#1e3a5f;" id="daily-event-name-disp"></div>
+    </div>
+    <button class="btn-p" onclick="openDailyEdit(null)">＋ 新規作成</button>
+    <button class="btn-s" onclick="showDailyCopyList()" id="daily-copy-from-btn">📋 過去のデイリーからコピー</button>
+    <div id="daily-existing" style="display:none;">
+      <p class="sec-title" style="margin-top:16px;">保存済みデイリー</p>
+      <button class="btn-s" style="padding:10px;margin-bottom:8px;" onclick="previewDaily()">👁 プレビュー・印刷</button>
+      <button class="btn-s" style="padding:10px;margin-bottom:8px;color:#555;" onclick="openDailyEdit(currentDaily)">✏️ 編集する</button>
+      <button class="btn-danger" style="padding:10px;" onclick="deleteDaily()">🗑 削除する</button>
+    </div>
+    <p class="err" id="daily-list-err"></p>
+  </div>
+</div>
+
+<!-- デイリー編集画面 -->
+<div id="s-daily-edit" class="screen">
+  <div class="navbar">
+    <div class="back" onclick="showScreen('s-daily-list');loadDailyForEvent();">‹ デイリー</div>
+    <div class="navbar-title">デイリー編集</div>
+  </div>
+  <div class="content">
+    <!-- タイプ選択 -->
+    <p class="sec-title">タイプ</p>
+    <div class="daily-type-toggle">
+      <button class="daily-type-btn active" id="type-btn-simple" onclick="setDailyType('simple')">シンプル型<br><span style="font-size:10px;opacity:0.8;">時間・内容・備考</span></button>
+      <button class="daily-type-btn" id="type-btn-detail" onclick="setDailyType('detail')">詳細型<br><span style="font-size:10px;opacity:0.8;">時間・担当・内容・備考</span></button>
+    </div>
+    <!-- ヘッダー情報 -->
+    <p class="sec-title">基本情報</p>
+    <div class="daily-header-grid">
+      <div class="daily-header-full">
+        <input class="daily-input" id="dh-title" placeholder="行事名（例：進級・入園式）" style="font-size:16px;font-weight:600;">
+      </div>
+      <input class="daily-input" id="dh-date" placeholder="実施日（例：2026年4月1日（水））">
+      <input class="daily-input" id="dh-mc" placeholder="司会者">
+      <input class="daily-input" id="dh-place" placeholder="場所">
+      <input class="daily-input" id="dh-charge" placeholder="担当保育者">
+      <div class="daily-header-full">
+        <input class="daily-input" id="dh-class" placeholder="対象クラス（例：全クラス）">
+      </div>
+      <div class="daily-header-full">
+        <input class="daily-input" id="dh-cost" placeholder="費用・子ども人数など">
+      </div>
+      <div class="daily-header-full">
+        <input class="daily-input" id="dh-prepare" placeholder="準備するもの">
+      </div>
+    </div>
+    <!-- 行追加 -->
+    <p class="sec-title">タイムライン</p>
+    <div id="daily-rows-container"></div>
+    <div class="daily-add-row">
+      <button onclick="addDailyRow()">＋ 行を追加</button>
+      <button onclick="addDailyRowBlank()">＋ 空白行</button>
+    </div>
+    <!-- 実費・反省欄 -->
+    <p class="sec-title">実費と反省</p>
+    <div class="form-group">
+      <div class="form-row">
+        <div class="form-label">実費（実際の費用・人数など）</div>
+        <textarea class="daily-row-input" id="dh-actual-cost" placeholder="例：入園料（大人290円×55名＝15,950円）　合計 17,543円" style="min-height:60px;"></textarea>
+      </div>
+      <div class="form-row">
+        <div class="form-label">反省（自動連携）</div>
+        <div id="dh-hansei-preview" style="font-size:12px;color:#8e8e93;padding:4px 0;">保存後、取りまとめ画面の反省が自動で表示されます</div>
+      </div>
+    </div>
+    <button class="btn-p" onclick="saveDaily()">保存する</button>
+    <button class="btn-s" onclick="showScreen('s-daily-list');loadDailyForEvent();">キャンセル</button>
+    <p class="err" id="daily-edit-err"></p>
+  </div>
+</div>
+
+<!-- デイリー過去コピー選択画面 -->
+<div id="s-daily-copy" class="screen">
+  <div class="navbar">
+    <div class="back" onclick="showScreen('s-daily-list')">‹ デイリー</div>
+    <div class="navbar-title">過去のデイリーから選択</div>
+  </div>
+  <div class="content">
+    <p class="hint">タップするとその内容をコピーして編集画面に読み込みます</p>
+    <div id="daily-copy-list"></div>
+    <p class="empty" id="daily-copy-empty" style="display:none;">過去のデイリーがありません</p>
+  </div>
+</div>
+
+<!-- デイリープレビュー画面 -->
+<div id="s-daily-preview" class="screen">
+  <div class="navbar no-print">
+    <div class="back" onclick="showScreen('s-daily-list')">‹ デイリー</div>
+    <div class="navbar-title">プレビュー</div>
+  </div>
+  <div class="content">
+    <button class="btn-p no-print" onclick="window.print()" style="margin-bottom:16px;">🖨 印刷 / PDF保存</button>
+    <div id="daily-preview-content"></div>
+  </div>
+</div>
+
 <!-- 行事編集モーダル -->
 <div class="modal-overlay" id="edit-modal">
   <div class="modal">
@@ -337,7 +488,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 <div class="toast" id="toast"></div>
 
 <script>
-var GAS='https://script.google.com/macros/s/AKfycbxcoORrvnJMx2yL_Nsp8GP0NaYwNqo9HMmWaJ1qB-4xo7fMvdyAVoYcW35DwcRfi1b9qQ/exec';
+var GAS='https://script.google.com/macros/s/AKfycbxH_VruVHWzooLBfsHHZ8k7ismgKEU_Bi4wcpKPhNYdSWxaWHLrpM3uBC3c5ToD3xufcw/exec';
 var GARDENS={
   '西新':   ['0歳児クラス','1歳児クラス','2歳児クラス','3歳児クラス','4歳児クラス','5歳児クラス'],
   '原':     ['0歳児クラス','1歳児クラス','2歳児クラス'],
@@ -573,7 +724,8 @@ function renderEvList(){
       var dotClass=done[m]?'dot-green':(draft[m]?'dot-yellow':'dot-gray');
       return '<span class="cls-dot-item"><span class="dot-sm '+dotClass+'"></span>'+m+'</span>';
     }).join('');
-    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div>';
+    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div><button class="daily-open-btn" style="padding:8px 10px;background:#eef3f9;border:none;border-radius:8px;font-size:11px;color:#1e3a5f;cursor:pointer;flex-shrink:0;margin-right:8px;">📋</button>';
+    item.querySelector('.daily-open-btn').addEventListener('click',function(e){e.stopPropagation();openDailyList(ev);});
     // ドラッグ
     item.addEventListener('dragstart',function(e){ dragSrcIdx=idx; e.dataTransfer.effectAllowed='move'; });
     item.addEventListener('dragover',function(e){ e.preventDefault(); document.querySelectorAll('.list-item').forEach(function(i){ i.classList.remove('drag-over'); }); item.classList.add('drag-over'); });
