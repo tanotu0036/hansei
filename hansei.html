@@ -1372,6 +1372,284 @@ function saveMembers(){
     currentMembers=tempMembers.slice(); buildInputChips(); showToast('メンバーを保存しました'); goHome();
   });
 }
+
+// ===== デイリー機能 =====
+var currentDailyEvent = null;
+var currentDaily = null;
+var dailyType = 'simple';
+var dailyRows = [];
+
+function openDailyList(ev) {
+  currentDailyEvent = ev;
+  $$('daily-list-title').textContent = 'デイリー';
+  $$('daily-event-name-disp').textContent = ev.name;
+  loadDailyForEvent();
+  showScreen('s-daily-list');
+}
+
+function loadDailyForEvent() {
+  if (!currentDailyEvent) return;
+  $$('daily-existing').style.display = 'none';
+  currentDaily = null;
+  api({action:'getDaily', event:currentDailyEvent.name}).then(function(d) {
+    if (d.daily) { currentDaily = d.daily; $$('daily-existing').style.display = 'block'; }
+  });
+}
+
+function setDailyType(type) {
+  dailyType = type;
+  $$('type-btn-simple').classList.toggle('active', type === 'simple');
+  $$('type-btn-detail').classList.toggle('active', type === 'detail');
+  renderDailyRows();
+}
+
+function openDailyEdit(daily) {
+  dailyRows = [];
+  if (daily) {
+    dailyType = daily.header.type || 'simple';
+    $$('type-btn-simple').classList.toggle('active', dailyType === 'simple');
+    $$('type-btn-detail').classList.toggle('active', dailyType === 'detail');
+    var h = daily.header;
+    $$('dh-title').value = h.title || currentDailyEvent.name;
+    $$('dh-date').value = h.date || '';
+    $$('dh-mc').value = h.mc || '';
+    $$('dh-place').value = h.place || '';
+    $$('dh-charge').value = h.charge || '';
+    $$('dh-class').value = h.targetClass || '';
+    $$('dh-cost').value = h.cost || '';
+    $$('dh-prepare').value = h.prepare || '';
+    $$('dh-actual-cost').value = h.actualCost || '';
+    dailyRows = daily.rows ? daily.rows.slice() : [];
+  } else {
+    dailyType = 'simple';
+    $$('type-btn-simple').classList.add('active');
+    $$('type-btn-detail').classList.remove('active');
+    $$('dh-title').value = currentDailyEvent ? currentDailyEvent.name : '';
+    ['dh-date','dh-mc','dh-place','dh-charge','dh-class','dh-cost','dh-prepare','dh-actual-cost'].forEach(function(id){ $$(id).value=''; });
+    dailyRows = [];
+  }
+  renderDailyRows();
+  showScreen('s-daily-edit');
+}
+
+function addDailyRow() {
+  dailyRows.push({time:'', person:'', content:'', note:'', isBlank:false});
+  renderDailyRows();
+  setTimeout(function() {
+    var inputs = document.querySelectorAll('.daily-row-content');
+    if (inputs.length) inputs[inputs.length-1].focus();
+  }, 100);
+}
+
+function addDailyRowBlank() {
+  dailyRows.push({time:'', person:'', content:'', note:'', isBlank:true});
+  renderDailyRows();
+}
+
+function renderDailyRows() {
+  var container = $$('daily-rows-container');
+  if (!container) return;
+  container.innerHTML = '';
+  if (!dailyRows.length) {
+    container.innerHTML = '<p class="hint" style="margin-bottom:12px;">「＋ 行を追加」で行を追加してください</p>';
+    return;
+  }
+  var isDetail = dailyType === 'detail';
+  var table = document.createElement('table');
+  table.className = 'daily-table';
+  var thead = document.createElement('thead');
+  var headerRow = document.createElement('tr');
+  var headers = isDetail ? ['時間','担当','内容','備考',''] : ['時間','内容','備考',''];
+  headers.forEach(function(h) {
+    var th = document.createElement('th');
+    th.textContent = h;
+    if (h==='時間') th.style.width='70px';
+    else if (h==='担当') th.style.width='110px';
+    else if (h==='備考') th.style.width='30%';
+    else if (h==='') th.style.width='80px';
+    headerRow.appendChild(th);
+  });
+  thead.appendChild(headerRow);
+  table.appendChild(thead);
+  var tbody = document.createElement('tbody');
+  dailyRows.forEach(function(row, idx) {
+    var tr = document.createElement('tr');
+    if (row.isBlank) {
+      var td = document.createElement('td');
+      td.colSpan = isDetail ? 5 : 4;
+      td.style.cssText = 'height:24px;background:#f5f0e8;';
+      var del = document.createElement('button');
+      del.className = 'daily-row-btn del';
+      del.textContent = '削除';
+      del.onclick = (function(i){ return function(){ dailyRows.splice(i,1); renderDailyRows(); }; })(idx);
+      td.appendChild(del);
+      tr.appendChild(td);
+    } else {
+      var timeTd = document.createElement('td');
+      var timeInput = document.createElement('input');
+      timeInput.className = 'daily-row-input';
+      timeInput.value = row.time||'';
+      timeInput.placeholder = '10:00';
+      timeInput.oninput = (function(i){ return function(){ dailyRows[i].time=this.value; }; })(idx);
+      timeTd.appendChild(timeInput);
+      tr.appendChild(timeTd);
+      if (isDetail) {
+        var personTd = document.createElement('td');
+        var personInput = document.createElement('input');
+        personInput.className = 'daily-row-input daily-row-content';
+        personInput.value = row.person||'';
+        personInput.placeholder = '保育者/園児/保護者';
+        personInput.oninput = (function(i){ return function(){ dailyRows[i].person=this.value; }; })(idx);
+        personTd.appendChild(personInput);
+        tr.appendChild(personTd);
+      }
+      var contentTd = document.createElement('td');
+      var contentTA = document.createElement('textarea');
+      contentTA.className = 'daily-row-input daily-row-content';
+      contentTA.value = row.content||'';
+      contentTA.placeholder = '内容を入力...';
+      contentTA.rows = 2;
+      contentTA.oninput = (function(i){ return function(){ dailyRows[i].content=this.value; this.style.height='auto'; this.style.height=this.scrollHeight+'px'; }; })(idx);
+      contentTd.appendChild(contentTA);
+      tr.appendChild(contentTd);
+      var noteTd = document.createElement('td');
+      var noteTA = document.createElement('textarea');
+      noteTA.className = 'daily-row-input';
+      noteTA.value = row.note||'';
+      noteTA.placeholder = '備考...';
+      noteTA.rows = 2;
+      noteTA.oninput = (function(i){ return function(){ dailyRows[i].note=this.value; this.style.height='auto'; this.style.height=this.scrollHeight+'px'; }; })(idx);
+      noteTd.appendChild(noteTA);
+      tr.appendChild(noteTd);
+      var actionTd = document.createElement('td');
+      actionTd.style.whiteSpace = 'nowrap';
+      var upBtn = document.createElement('button');
+      upBtn.className = 'daily-row-btn up'; upBtn.textContent = '↑';
+      upBtn.onclick = (function(i){ return function(){ if(i>0){var t=dailyRows[i];dailyRows[i]=dailyRows[i-1];dailyRows[i-1]=t;renderDailyRows();} }; })(idx);
+      var downBtn = document.createElement('button');
+      downBtn.className = 'daily-row-btn down'; downBtn.textContent = '↓';
+      downBtn.onclick = (function(i){ return function(){ if(i<dailyRows.length-1){var t=dailyRows[i];dailyRows[i]=dailyRows[i+1];dailyRows[i+1]=t;renderDailyRows();} }; })(idx);
+      var delBtn = document.createElement('button');
+      delBtn.className = 'daily-row-btn del'; delBtn.textContent = '削除';
+      delBtn.onclick = (function(i){ return function(){ dailyRows.splice(i,1); renderDailyRows(); }; })(idx);
+      actionTd.appendChild(upBtn);
+      actionTd.appendChild(downBtn);
+      actionTd.appendChild(delBtn);
+      tr.appendChild(actionTd);
+    }
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+function saveDaily() {
+  var header = {
+    type: dailyType,
+    title: $$('dh-title').value.trim(),
+    date: $$('dh-date').value.trim(),
+    mc: $$('dh-mc').value.trim(),
+    place: $$('dh-place').value.trim(),
+    charge: $$('dh-charge').value.trim(),
+    targetClass: $$('dh-class').value.trim(),
+    cost: $$('dh-cost').value.trim(),
+    prepare: $$('dh-prepare').value.trim(),
+    actualCost: $$('dh-actual-cost').value.trim(),
+  };
+  var err = $$('daily-edit-err');
+  if(err) err.textContent = '';
+  api({action:'saveDaily', event:currentDailyEvent.name, headerJson:JSON.stringify(header), rowsJson:JSON.stringify(dailyRows)}).then(function(d) {
+    if (d.ok) { showToast('デイリーを保存しました'); loadDailyForEvent(); showScreen('s-daily-list'); }
+    else { if(err) err.textContent = '保存に失敗しました'; }
+  });
+}
+
+function deleteDaily() {
+  if (!confirm('このデイリーを削除しますか？')) return;
+  api({action:'deleteDaily', event:currentDailyEvent.name}).then(function(d) {
+    if (d.ok) { showToast('削除しました'); loadDailyForEvent(); }
+  });
+}
+
+function showDailyCopyList() {
+  var el = $$('daily-copy-list');
+  if(el) el.innerHTML = '<p class="empty">読み込み中...</p>';
+  var emp = $$('daily-copy-empty');
+  if(emp) emp.style.display = 'none';
+  showScreen('s-daily-copy');
+  api({action:'getDailyList'}).then(function(d) {
+    var list = d.list || [];
+    if (!el) return;
+    el.innerHTML = '';
+    if (!list.length) { if(emp) emp.style.display='block'; return; }
+    list.forEach(function(item) {
+      var div = document.createElement('div');
+      div.className = 'daily-copy-item';
+      div.innerHTML = '<div><div class="daily-copy-name">'+escH(item.event)+'</div><div class="daily-copy-meta">'+escH(item.year)+(item.updatedAt?' ／ '+item.updatedAt.slice(0,10):'')+'</div></div><div class="daily-copy-arrow">›</div>';
+      div.onclick = function() {
+        api({action:'getDaily', event:item.event}).then(function(d2) {
+          if (d2.daily) {
+            var copied = JSON.parse(JSON.stringify(d2.daily));
+            copied.header.title = currentDailyEvent.name;
+            copied.header.date = '';
+            openDailyEdit(copied);
+          }
+        });
+      };
+      el.appendChild(div);
+    });
+  });
+}
+
+function previewDaily() {
+  if (!currentDaily) return;
+  var h = currentDaily.header;
+  var rows = currentDaily.rows || [];
+  var isDetail = h.type === 'detail';
+  var hansei = allEntries.filter(function(e) {
+    return e.event===currentDailyEvent.name && e.status!=='一時保存';
+  }).map(function(e){ return '【'+e.cls+'】\n'+e.text; }).join('\n\n');
+  var out = '<div class="daily-preview">';
+  out += '<div class="daily-preview-title">【　'+escH(h.title)+'　】</div>';
+  out += '<div style="text-align:right;font-size:12px;color:#555;margin-bottom:6px;">';
+  if(h.date) out += escH(h.date)+'<br>';
+  if(h.mc) out += '司会：'+escH(h.mc)+'<br>';
+  if(h.charge) out += '担当：'+escH(h.charge)+'<br>';
+  if(h.place) out += '場所：'+escH(h.place)+'<br>';
+  if(h.targetClass) out += 'クラス：'+escH(h.targetClass)+'<br>';
+  if(h.cost) out += escH(h.cost)+'<br>';
+  out += '</div>';
+  out += '<table class="daily-preview-table"><thead><tr>';
+  if(isDetail) out += '<th style="width:65px;">時間</th><th style="width:110px;">担当</th><th>内容</th><th style="width:33%;">備考</th>';
+  else out += '<th style="width:65px;">時間</th><th>内容</th><th style="width:33%;">備考</th>';
+  out += '</tr></thead><tbody>';
+  rows.forEach(function(row) {
+    if(row.isBlank) {
+      out += '<tr><td colspan="'+(isDetail?4:3)+'" style="height:20px;background:#f5f0e8;"></td></tr>';
+    } else {
+      out += '<tr>';
+      out += '<td>'+escH(row.time||'')+'</td>';
+      if(isDetail) out += '<td>'+escH(row.person||'')+'</td>';
+      out += '<td style="white-space:pre-wrap;">'+escH(row.content||'')+'</td>';
+      out += '<td style="white-space:pre-wrap;">'+escH(row.note||'')+'</td>';
+      out += '</tr>';
+    }
+  });
+  out += '</tbody></table>';
+  if(h.prepare) out += '<div style="margin-top:8px;font-size:12px;"><strong>準備するもの</strong><br>'+escH(h.prepare)+'</div>';
+  out += '<div class="daily-preview-hansei"><div class="daily-preview-hansei-title">実費と反省</div>';
+  if(h.actualCost) out += '<div style="margin-bottom:6px;"><strong>実費：</strong>'+escH(h.actualCost)+'</div>';
+  if(hansei) out += '<div><strong>反省：</strong></div><div style="white-space:pre-wrap;margin-top:4px;">'+escH(hansei)+'</div>';
+  else out += '<div style="color:#8e8e93;font-size:11px;">（反省未入力）</div>';
+  out += '</div></div>';
+  $$('daily-preview-content').innerHTML = out;
+  showScreen('s-daily-preview');
+}
+
+function escH(str) {
+  return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
 </script>
 </body>
 </html>
