@@ -724,8 +724,12 @@ function renderEvList(){
       var dotClass=done[m]?'dot-green':(draft[m]?'dot-yellow':'dot-gray');
       return '<span class="cls-dot-item"><span class="dot-sm '+dotClass+'"></span>'+m+'</span>';
     }).join('');
-    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div><button class="daily-open-btn" style="padding:8px 10px;background:#eef3f9;border:none;border-radius:8px;font-size:11px;color:#1e3a5f;cursor:pointer;flex-shrink:0;margin-right:8px;">📋</button>';
-    item.querySelector('.daily-open-btn').addEventListener('click',function(e){e.stopPropagation();openDailyList(ev);});
+    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div>';
+    var dailyBtn=document.createElement('button');
+    dailyBtn.style.cssText='padding:8px 10px;background:#eef3f9;border:none;border-radius:8px;font-size:11px;color:#1e3a5f;cursor:pointer;flex-shrink:0;margin-right:8px;';
+    dailyBtn.textContent='📋';
+    dailyBtn.addEventListener('click',function(e){e.stopPropagation();openDailyList(ev);});
+    item.appendChild(dailyBtn);
     // ドラッグ
     item.addEventListener('dragstart',function(e){ dragSrcIdx=idx; e.dataTransfer.effectAllowed='move'; });
     item.addEventListener('dragover',function(e){ e.preventDefault(); document.querySelectorAll('.list-item').forEach(function(i){ i.classList.remove('drag-over'); }); item.classList.add('drag-over'); });
