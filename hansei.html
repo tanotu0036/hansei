@@ -188,6 +188,28 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
   .daily-preview{border:none;padding:0;}
   .daily-preview-table th{background:#333!important;color:#fff!important;-webkit-print-color-adjust:exact;}
 }
+
+/* ドラムロール時間ピッカー */
+.drum-overlay{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.4);z-index:300;align-items:flex-end;justify-content:center;}
+.drum-overlay.active{display:flex;}
+.drum-sheet{background:#fff;border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:560px;}
+.drum-title{text-align:center;font-size:15px;font-weight:600;color:#1e3a5f;margin-bottom:12px;}
+.drum-pickers{display:flex;justify-content:center;align-items:center;gap:8px;height:200px;overflow:hidden;}
+.drum-col{width:80px;height:200px;overflow:y:scroll;overflow-x:hidden;position:relative;}
+.drum-col::-webkit-scrollbar{display:none;}
+.drum-items{list-style:none;padding:80px 0;margin:0;}
+.drum-item{height:40px;line-height:40px;text-align:center;font-size:20px;color:#aaa;cursor:pointer;transition:color 0.15s;}
+.drum-item.selected{color:#1e3a5f;font-size:24px;font-weight:700;}
+.drum-sep{font-size:28px;font-weight:700;color:#1e3a5f;line-height:200px;}
+.drum-select-line{position:absolute;top:80px;left:0;right:0;height:40px;border-top:2px solid #1e3a5f;border-bottom:2px solid #1e3a5f;pointer-events:none;border-radius:4px;}
+.drum-btns{display:flex;gap:8px;margin-top:14px;}
+.drum-btns button{flex:1;padding:14px;border:none;border-radius:10px;font-size:16px;font-weight:600;cursor:pointer;}
+.drum-ok{background:#1e3a5f;color:#f5edd6;}
+.drum-cancel{background:#f2f2f7;color:#555;}
+/* 行高さドラッグ */
+.row-resizer{height:6px;background:transparent;cursor:row-resize;position:relative;}
+.row-resizer::after{content:'';position:absolute;left:20%;right:20%;top:2px;height:2px;background:#c4d4e8;border-radius:2px;}
+.row-resizer:hover::after{background:#1e3a5f;}
 </style>
 </head>
 <body>
@@ -505,6 +527,29 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
   <div class="content">
     <button class="btn-p no-print" onclick="window.print()" style="margin-bottom:16px;">🖨 印刷 / PDF保存</button>
     <div id="daily-preview-content"></div>
+  </div>
+</div>
+
+
+<!-- ドラムロール時間ピッカー -->
+<div class="drum-overlay" id="drum-overlay">
+  <div class="drum-sheet">
+    <div class="drum-title">時間を選択</div>
+    <div class="drum-pickers">
+      <div class="drum-col" id="drum-hour-col">
+        <div class="drum-select-line"></div>
+        <ul class="drum-items" id="drum-hour-list"></ul>
+      </div>
+      <div class="drum-sep">:</div>
+      <div class="drum-col" id="drum-min-col">
+        <div class="drum-select-line"></div>
+        <ul class="drum-items" id="drum-min-list"></ul>
+      </div>
+    </div>
+    <div class="drum-btns">
+      <button class="drum-cancel" onclick="closeDrum()">キャンセル</button>
+      <button class="drum-ok" onclick="confirmDrum()">決定</button>
+    </div>
   </div>
 </div>
 
@@ -1737,7 +1782,7 @@ function renderDailyRows() {
       });
     }
     // リサイズハンドル（操作列以外）
-    if (h !== '') {
+    if (h !== '' && h !== '時間') {
       (function(thEl){
         var resizer = document.createElement('div');
         resizer.className = 'col-resizer';
@@ -1784,14 +1829,18 @@ function renderDailyRows() {
       td.appendChild(del);
       tr.appendChild(td);
     } else {
-      // 時間
+      // 時間（ドラムロール）
       var timeTd = document.createElement('td');
-      var timeInput = document.createElement('input');
-      timeInput.className = 'daily-row-input';
-      timeInput.value = row.time||'';
-      timeInput.placeholder = '';
-      timeInput.oninput = (function(i){ return function(){ dailyRows[i].time=this.value; }; })(idx);
-      timeTd.appendChild(timeInput);
+      var timeBtn = document.createElement('button');
+      timeBtn.style.cssText='width:100%;padding:6px 4px;background:transparent;border:none;font-size:14px;color:#1c1c1e;cursor:pointer;text-align:center;min-height:36px;';
+      timeBtn.textContent = row.time||'--:--';
+      timeBtn.onclick = (function(i, btn){ return function(e){
+        e.stopPropagation();
+        openDrum(dailyRows[i].time||'', function(t){
+          dailyRows[i].time=t; btn.textContent=t||'--:--';
+        });
+      }; })(idx, timeBtn);
+      timeTd.appendChild(timeBtn);
       tr.appendChild(timeTd);
 
       // 追加列（詳細型）
@@ -1860,6 +1909,46 @@ function renderDailyRows() {
       tr.appendChild(actionTd);
     }
     tbody.appendChild(tr);
+    // 行高さリサイズハンドル
+    var resizerTr = document.createElement('tr');
+    resizerTr.className = 'row-resizer-row';
+    var resizerTd = document.createElement('td');
+    resizerTd.colSpan = colDefs.length;
+    resizerTd.className = 'row-resizer';
+    resizerTd.setAttribute('data-idx', idx);
+    (function(targetTr){
+      var startY, startH;
+      resizerTd.addEventListener('mousedown', function(e){
+        e.preventDefault();
+        startY = e.clientY;
+        startH = targetTr.offsetHeight;
+        function onMove(e){
+          var newH = Math.max(36, startH + e.clientY - startY);
+          targetTr.style.height = newH + 'px';
+          targetTr.querySelectorAll('textarea').forEach(function(ta){
+            ta.style.height = (newH - 12) + 'px';
+          });
+        }
+        function onUp(){ document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); }
+        document.addEventListener('mousemove', onMove);
+        document.addEventListener('mouseup', onUp);
+      });
+      // タッチ対応
+      resizerTd.addEventListener('touchstart', function(e){
+        startY = e.touches[0].clientY;
+        startH = targetTr.offsetHeight;
+      },{passive:true});
+      resizerTd.addEventListener('touchmove', function(e){
+        e.preventDefault();
+        var newH = Math.max(36, startH + e.touches[0].clientY - startY);
+        targetTr.style.height = newH + 'px';
+        targetTr.querySelectorAll('textarea').forEach(function(ta){
+          ta.style.height = (newH - 12) + 'px';
+        });
+      },{passive:false});
+    })(tr);
+    resizerTr.appendChild(resizerTd);
+    tbody.appendChild(resizerTr);
   });
   table.appendChild(tbody);
   container.appendChild(table);
@@ -2007,6 +2096,86 @@ function initDailyHeaderAutoResize() {
 function escH(str) {
   return (str||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+
+
+// ===== ドラムロール時間ピッカー =====
+var drumCallback = null;
+var drumHourIdx = 8;
+var drumMinIdx = 0;
+var drumMinStep = 5; // 5分刻み
+
+function openDrum(currentVal, callback) {
+  drumCallback = callback;
+  // 現在値をパース
+  var h = 8, m = 0;
+  if (currentVal && currentVal.includes(':')) {
+    var parts = currentVal.split(':');
+    h = parseInt(parts[0]) || 8;
+    m = parseInt(parts[1]) || 0;
+  }
+  drumHourIdx = h;
+  drumMinIdx = Math.round(m / drumMinStep);
+
+  buildDrumList('drum-hour-list', Array.from({length:24}, function(_,i){ return i; }), drumHourIdx, function(i){ drumHourIdx=i; });
+  buildDrumList('drum-min-list', Array.from({length:12}, function(_,i){ return i*5; }), drumMinIdx, function(i){ drumMinIdx=i; });
+
+  $$('drum-overlay').classList.add('active');
+  // スクロール位置を設定
+  setTimeout(function(){
+    scrollDrumTo('drum-hour-col', drumHourIdx);
+    scrollDrumTo('drum-min-col', drumMinIdx);
+  }, 50);
+}
+
+function buildDrumList(listId, values, selectedIdx, onSelect) {
+  var list = $$(listId);
+  list.innerHTML = '';
+  values.forEach(function(v, i) {
+    var li = document.createElement('li');
+    li.className = 'drum-item' + (i === selectedIdx ? ' selected' : '');
+    li.textContent = String(v).padStart(2, '0');
+    li.onclick = function() {
+      list.querySelectorAll('.drum-item').forEach(function(el){ el.classList.remove('selected'); });
+      li.classList.add('selected');
+      onSelect(i);
+      scrollDrumTo(list.parentElement.id, i);
+    };
+    list.appendChild(li);
+  });
+  // スクロールで選択
+  var col = list.parentElement;
+  col.onscroll = function() {
+    var idx = Math.round(col.scrollTop / 40);
+    idx = Math.max(0, Math.min(values.length - 1, idx));
+    list.querySelectorAll('.drum-item').forEach(function(el, i){
+      el.classList.toggle('selected', i === idx);
+    });
+    onSelect(idx);
+  };
+}
+
+function scrollDrumTo(colId, idx) {
+  var col = $$(colId);
+  if (col) col.scrollTop = idx * 40;
+}
+
+function closeDrum() {
+  $$('drum-overlay').classList.remove('active');
+  drumCallback = null;
+}
+
+function confirmDrum() {
+  var h = String(drumHourIdx).padStart(2, '0');
+  var m = String(drumMinIdx * drumMinStep).padStart(2, '0');
+  var result = h + ':' + m;
+  if (drumCallback) drumCallback(result);
+  closeDrum();
+}
+
+// オーバーレイ外タップで閉じる
+$$('drum-overlay') && $$('drum-overlay').addEventListener('click', function(e){
+  if (e.target === $$('drum-overlay')) closeDrum();
+});
 
 </script>
 </body>
