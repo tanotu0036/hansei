@@ -144,7 +144,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 .daily-input{width:100%;padding:10px 12px;border:1px solid #c4d4e8;border-radius:8px;font-size:14px;font-family:inherit;background:#fff;color:#1e3a5f;outline:none;}
 .daily-input:focus{border-color:#1e3a5f;}
 .daily-input[rows]{overflow:hidden;}
-.daily-table{width:100%;border-collapse:collapse;margin-bottom:16px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #c4d4e8;}
+.daily-table{width:100%;border-collapse:collapse;margin-bottom:16px;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #c4d4e8;table-layout:fixed;}
 .daily-table th{background:#1e3a5f;color:#f5edd6;padding:10px 8px;font-size:12px;font-weight:600;text-align:left;border-right:1px solid #2c5282;position:relative;user-select:none;}
 .daily-table th:last-child{border-right:none;}
 .daily-table td{padding:6px 8px;border-bottom:1px solid #e8e0d0;border-right:1px solid #e8e0d0;vertical-align:top;font-size:13px;}
@@ -154,6 +154,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
 /* リサイズハンドル */
 .col-resizer{position:absolute;right:0;top:0;width:6px;height:100%;cursor:col-resize;z-index:1;}
 .col-resizer:hover,.col-resizer.resizing{background:rgba(201,184,118,0.5);}
+.col-drag-over{background:#2c5282!important;border-bottom:2px solid #c9b876;}
 .daily-row-input{width:100%;border:none;outline:none;font-size:13px;font-family:inherit;background:transparent;color:#1c1c1e;resize:none;min-height:32px;}
 .daily-row-actions{display:flex;gap:4px;align-items:center;}
 .daily-row-btn{padding:4px 8px;border:none;border-radius:6px;font-size:11px;cursor:pointer;white-space:nowrap;}
@@ -225,7 +226,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
       <p class="sec-title">行事を選択</p>
       <p class="hint">行事をタップするとデイリーを作成・編集できます</p>
       <div class="list-group" id="ev-list-daily"><p class="empty">読み込み中...</p></div>
-      <button class="btn-s" onclick="showAddEventFromDaily()">＋ 新しい行事を追加してデイリーを作成</button>
+      <button class="btn-p" onclick="showAddEventFromDaily()">＋ 新規デイリーを作成</button>
     </div>
     <div id="p-input">
       <p class="sec-title">行事を選択</p>
@@ -1324,10 +1325,23 @@ function showAddEvent(){
 
 var addEventFromDaily = false;
 function showAddEventFromDaily(){
-  $$('new-ev').value=''; $$('add-err').textContent='';
-  addEventFromDaily = true;
-  buildAddChips();
-  showScreen('s-add');
+  // 行事名だけ入力してデイリー作成画面に直接遷移
+  var name = prompt('行事名を入力してください');
+  if (!name || !name.trim()) return;
+  name = name.trim();
+  if (events.some(function(e){ return e.name === name; })) {
+    // 既存行事ならそのままデイリー編集へ
+    var ev = events.find(function(e){ return e.name === name; });
+    openDailyList(ev);
+    return;
+  }
+  // 新規行事として追加してデイリー編集へ
+  var newEv = {name: name, classes: allMemberNames()};
+  events.unshift(newEv);
+  saveEvents().then(function(){
+    renderEvList(); renderSumList(); renderEvListDaily();
+    openDailyList(newEv);
+  });
 }
 function buildAddChips(){
   var el=$$('new-ev-chips'); el.innerHTML='';
@@ -1378,15 +1392,7 @@ function addEvent(){
   events.unshift(newEv);
   saveEvents().then(function(){
     err.textContent='';
-    if(addEventFromDaily){
-      addEventFromDaily = false;
-      renderEvList(); renderSumList(); renderEvListDaily();
-      showScreen('s-home');
-      switchTab('daily');
-      openDailyList(newEv);
-    } else {
-      goHome(); renderEvListDaily();
-    }
+    goHome(); renderEvListDaily();
   });
 }
 
@@ -1683,34 +1689,82 @@ function renderDailyRows() {
   colDefs.push('内容');
   colDefs.push('備考');
   colDefs.push('');
+  var dragColIdx = -1;
   colDefs.forEach(function(h, ci) {
     var th = document.createElement('th');
     th.textContent = h;
     if (h==='時間') th.style.width='65px';
     else if (h==='備考') th.style.width='28%';
     else if (h==='') th.style.width='75px';
-    // リサイズハンドル（最後の操作列以外）
-    if (h !== '') {
-      var resizer = document.createElement('div');
-      resizer.className = 'col-resizer';
-      resizer.addEventListener('mousedown', function(e) {
-        e.preventDefault();
-        var startX = e.clientX;
-        var startW = th.offsetWidth;
-        resizer.classList.add('resizing');
-        function onMove(e) {
-          var newW = Math.max(40, startW + e.clientX - startX);
-          th.style.width = newW + 'px';
-        }
-        function onUp() {
-          resizer.classList.remove('resizing');
-          document.removeEventListener('mousemove', onMove);
-          document.removeEventListener('mouseup', onUp);
-        }
-        document.addEventListener('mousemove', onMove);
-        document.addEventListener('mouseup', onUp);
+    // 追加列のみドラッグ移動可能（時間・内容・備考・操作列以外）
+    var isExtraCol = h !== '時間' && h !== '内容' && h !== '備考' && h !== '';
+    if (isExtraCol) {
+      th.draggable = true;
+      th.style.cursor = 'grab';
+      th.title = 'ドラッグで列を移動';
+      th.addEventListener('dragstart', function(e) {
+        dragColIdx = dailyCols.indexOf(h);
+        e.dataTransfer.effectAllowed = 'move';
+        th.style.opacity = '0.5';
       });
-      th.appendChild(resizer);
+      th.addEventListener('dragend', function() {
+        th.style.opacity = '';
+        dragColIdx = -1;
+        document.querySelectorAll('.daily-table th').forEach(function(t){ t.classList.remove('col-drag-over'); });
+      });
+      th.addEventListener('dragover', function(e) {
+        e.preventDefault();
+        document.querySelectorAll('.daily-table th').forEach(function(t){ t.classList.remove('col-drag-over'); });
+        th.classList.add('col-drag-over');
+      });
+      th.addEventListener('drop', function(e) {
+        e.preventDefault();
+        var targetIdx = dailyCols.indexOf(h);
+        if (dragColIdx >= 0 && dragColIdx !== targetIdx) {
+          // 列を移動
+          var movedCol = dailyCols.splice(dragColIdx, 1)[0];
+          dailyCols.splice(targetIdx, 0, movedCol);
+          // 各行のextraも同様に移動
+          dailyRows.forEach(function(row) {
+            if (!row.isBlank && row.extra) {
+              var movedVal = row.extra.splice(dragColIdx, 1)[0];
+              row.extra.splice(targetIdx, 0, movedVal);
+            }
+          });
+          renderDailyColsList();
+          renderDailyRows();
+        }
+      });
+    }
+    // リサイズハンドル（操作列以外）
+    if (h !== '') {
+      (function(thEl){
+        var resizer = document.createElement('div');
+        resizer.className = 'col-resizer';
+        resizer.addEventListener('mousedown', function(e) {
+          e.preventDefault();
+          e.stopPropagation();
+          // リサイズ開始時にpx幅を確定
+          var startX = e.clientX;
+          var startW = thEl.getBoundingClientRect().width;
+          thEl.style.width = startW + 'px';
+          resizer.classList.add('resizing');
+          function onMove(ev) {
+            var newW = Math.max(40, startW + ev.clientX - startX);
+            thEl.style.width = newW + 'px';
+            thEl.style.minWidth = newW + 'px';
+            thEl.style.maxWidth = newW + 'px';
+          }
+          function onUp() {
+            resizer.classList.remove('resizing');
+            document.removeEventListener('mousemove', onMove);
+            document.removeEventListener('mouseup', onUp);
+          }
+          document.addEventListener('mousemove', onMove);
+          document.addEventListener('mouseup', onUp);
+        });
+        thEl.appendChild(resizer);
+      })(th);
     }
     headerRow.appendChild(th);
   });
@@ -1821,7 +1875,6 @@ function saveDaily() {
     venueType: venueType,
     title: $$('dh-title').value.trim(),
     date: $$('dh-date').value.trim(),
-    mc: $$('dh-mc').value.trim(),
     place: $$('dh-place') ? $$('dh-place').value.trim() : '',
     charge: $$('dh-charge').value.trim(),
     targetClass: $$('dh-class').value.trim(),
