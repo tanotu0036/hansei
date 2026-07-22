@@ -218,9 +218,14 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
   </div>
   <div class="navbar">
     <div class="navbar-title">行事の反省 入力フォーム</div>
-    <div class="seg"><button id="t-input" onclick="switchTab('input')">入力</button><button id="t-summary" onclick="switchTab('summary')">取りまとめ</button></div>
+    <div class="seg"><button id="t-daily" onclick="switchTab('daily')">デイリー</button><button id="t-input" onclick="switchTab('input')">反省入力</button><button id="t-summary" onclick="switchTab('summary')">取りまとめ</button></div>
   </div>
   <div class="content">
+    <div id="p-daily" style="display:none;">
+      <p class="sec-title">行事を選択してデイリーを作成</p>
+      <p class="hint">行事をタップするとデイリー編集画面に移動します</p>
+      <div class="list-group" id="ev-list-daily"><p class="empty">読み込み中...</p></div>
+    </div>
     <div id="p-input">
       <p class="sec-title">行事を選択</p>
       <p class="hint">長押しで編集 ／ ☰ をドラッグで並び替え</p>
@@ -648,15 +653,19 @@ function goTop(){
 function switchTab(tab){
   currentTab=tab;
   sessionStorage.setItem('hf_tab',tab);
+  $$('t-daily').classList.toggle('active',tab==='daily');
   $$('t-input').classList.toggle('active',tab==='input');
   $$('t-summary').classList.toggle('active',tab==='summary');
+  $$('p-daily').style.display=tab==='daily'?'':'none';
   $$('p-input').style.display=tab==='input'?'':'none';
   $$('p-summary').style.display=tab==='summary'?'':'none';
-  if(tab==='summary') renderSumList(); else renderEvList();
+  if(tab==='summary') renderSumList();
+  else if(tab==='daily') renderEvListDaily();
+  else renderEvList();
 }
 
 function goHome(){
-  renderEvList(); renderSumList(); showScreen('s-home');
+  renderEvList(); renderSumList(); renderEvListDaily(); showScreen('s-home');
 }
 
 function safeGoHome(){
@@ -762,11 +771,7 @@ function renderEvList(){
       return '<span class="cls-dot-item"><span class="dot-sm '+dotClass+'"></span>'+m+'</span>';
     }).join('');
     item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div>';
-    var dailyBtn=document.createElement('button');
-    dailyBtn.style.cssText='padding:8px 10px;background:#eef3f9;border:none;border-radius:8px;font-size:11px;color:#1e3a5f;cursor:pointer;flex-shrink:0;margin-right:8px;';
-    dailyBtn.textContent='📋';
-    dailyBtn.addEventListener('click',function(e){e.stopPropagation();openDailyList(ev);});
-    item.appendChild(dailyBtn);
+
     // ドラッグ
     item.addEventListener('dragstart',function(e){ dragSrcIdx=idx; e.dataTransfer.effectAllowed='move'; });
     item.addEventListener('dragover',function(e){ e.preventDefault(); document.querySelectorAll('.list-item').forEach(function(i){ i.classList.remove('drag-over'); }); item.classList.add('drag-over'); });
@@ -786,6 +791,25 @@ function renderEvList(){
     main.addEventListener('touchmove',function(){ touchMoved=true; cancelPress(); },{passive:true});
     main.addEventListener('touchend',function(){ if(!touchMoved) endPress(); else cancelPress(); });
     main.addEventListener('click',function(){ openInput(ev); });
+    el.appendChild(item);
+  });
+}
+
+function renderEvListDaily(){
+  var el=$$('ev-list-daily'); if(!el) return;
+  el.innerHTML='';
+  if(!events.length){ el.innerHTML='<p class="empty">行事がまだありません</p>'; return; }
+  events.forEach(function(ev){
+    var done=getDoneClasses(ev.name), draft=getDraftClasses(ev.name), target=getEventClasses(ev);
+    var item=document.createElement('div');
+    item.style.cssText='display:flex;align-items:center;padding:12px 16px;border-bottom:1px solid #e5e5ea;background:#fff;cursor:pointer;';
+    item.onclick=function(){ openDailyList(ev); };
+    var dots=target.map(function(m){
+      var dotClass=done[m]?'dot-green':(draft[m]?'dot-yellow':'dot-gray');
+      return '<span class="cls-dot-item"><span class="dot-sm '+dotClass+'"></span>'+m+'</span>';
+    }).join('');
+    var hasdaily='';
+    item.innerHTML='<div style="flex:1;"><div style="font-size:16px;font-weight:500;margin-bottom:5px;">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div><span style="font-size:18px;color:#c4d4e8;">›</span>';
     el.appendChild(item);
   });
 }
