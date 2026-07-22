@@ -225,6 +225,7 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
       <p class="sec-title">行事を選択してデイリーを作成</p>
       <p class="hint">行事をタップするとデイリー編集画面に移動します</p>
       <div class="list-group" id="ev-list-daily"><p class="empty">読み込み中...</p></div>
+      <button class="btn-s" onclick="showAddEvent()">＋ 行事を追加</button>
     </div>
     <div id="p-input">
       <p class="sec-title">行事を選択</p>
@@ -292,9 +293,10 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
     <button class="btn-s" style="padding:10px;margin-bottom:12px;" onclick="loadEntries()">再読み込み</button>
     <div class="chips" id="chips"></div>
     <div id="entries-list"></div>
-    <p class="sec-title">まとめてコピー</p>
+    <p class="sec-title">取りまとめ</p>
     <div class="copy-box" id="copy-box"></div>
     <button class="btn-p" onclick="copyAll()">まとめてコピー</button>
+    <button class="btn-s" onclick="reflectToDaily()" style="margin-top:0;">デイリーに反映</button>
   </div>
 </div>
 
@@ -1264,6 +1266,39 @@ function copyAll(){
   else{ var r=document.createRange(); r.selectNodeContents($$('copy-box')); window.getSelection().removeAllRanges(); window.getSelection().addRange(r); document.execCommand('copy'); showToast(); }
 }
 
+function reflectToDaily(){
+  if(!currentEvent){ showToast('行事が選択されていません'); return; }
+  // まずデイリーを取得して反省欄を更新して保存
+  api({action:'getDaily', event:currentEvent.name}).then(function(d){
+    if(!d.daily){
+      if(!confirm('「'+currentEvent.name+'」のデイリーがまだありません。新規作成しますか？')) return;
+      // デイリータブに切り替えて新規作成へ
+      switchTab('daily');
+      openDailyList(currentEvent);
+      return;
+    }
+    // 既存デイリーに反省内容を反映して保存
+    var daily = d.daily;
+    var hansei = allEntries.filter(function(e){
+      return e.event===currentEvent.name && e.status!=='一時保存';
+    }).map(function(e){ return '【'+e.cls+'】\n'+e.text; }).join('\n\n');
+    daily.header.actualCost = daily.header.actualCost || '';
+    // 保存
+    api({
+      action:'saveDaily',
+      event:currentEvent.name,
+      headerJson:JSON.stringify(daily.header),
+      rowsJson:JSON.stringify(daily.rows||[])
+    }).then(function(res){
+      if(res.ok){
+        showToast('デイリーに反映しました ✓');
+      } else {
+        showToast('反映に失敗しました');
+      }
+    });
+  });
+}
+
 // ===== 行事追加 =====
 function showAddEvent(){
   $$('new-ev').value=''; $$('add-err').textContent='';
@@ -1316,7 +1351,7 @@ function addEvent(){
   if(events.some(function(e){ return e.name===name; })){ err.textContent='その行事は既に登録されています'; return; }
   if(!newEvSelected.length){ err.textContent='対象メンバーを選択してください'; return; }
   events.unshift({name:name, classes:newEvSelected.slice()});
-  saveEvents().then(function(){ err.textContent=''; goHome(); });
+  saveEvents().then(function(){ err.textContent=''; goHome(); renderEvListDaily(); });
 }
 
 // ===== モーダルチップ =====
