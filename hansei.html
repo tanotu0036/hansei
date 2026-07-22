@@ -536,13 +536,12 @@ textarea{min-height:160px;resize:none;line-height:1.6;}
   <div class="drum-sheet">
     <div class="drum-title">時間を選択</div>
     <div class="drum-pickers">
+      <div class="drum-line"></div>
       <div class="drum-col" id="drum-hour-col">
-        <div class="drum-select-line"></div>
         <ul class="drum-items" id="drum-hour-list"></ul>
       </div>
       <div class="drum-sep">:</div>
       <div class="drum-col" id="drum-min-col">
-        <div class="drum-select-line"></div>
         <ul class="drum-items" id="drum-min-list"></ul>
       </div>
     </div>
@@ -1573,11 +1572,8 @@ function setVenueType(type) {
   $$('venue-btn-outdoor').classList.toggle('active', type === 'outdoor');
   var indoorF = $$('dh-indoor-fields');
   var outdoorF = $$('dh-outdoor-fields');
-  if (indoorF) indoorF.style.display = type === 'indoor' ? 'contents' : 'none';
-  if (outdoorF) outdoorF.style.display = type === 'outdoor' ? 'grid-column: 1 / -1' : 'none';
-  // 実際のdisplay切り替え
-  if (indoorF) indoorF.style.cssText = type === 'indoor' ? 'display:contents;' : 'display:none;';
-  if (outdoorF) outdoorF.style.cssText = type === 'outdoor' ? 'display:block;' : 'display:none;';
+  if (indoorF) indoorF.style.display = type === 'indoor' ? 'block' : 'none';
+  if (outdoorF) outdoorF.style.display = type === 'outdoor' ? 'block' : 'none';
 }
 
 function openDailyList(ev) {
