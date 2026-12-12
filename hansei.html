@@ -26,6 +26,7 @@ html,body{height:100%;background:#faf6ef;font-family:-apple-system,BlinkMacSyste
 .list-item:last-child{border-bottom:none;}
 .list-item.drag-over{border-top:2px solid #1e3a5f;}
 .drag-handle{padding:14px 10px 14px 16px;color:#c7c7cc;font-size:20px;cursor:grab;touch-action:none;flex-shrink:0;}
+.ev-edit-btn{flex-shrink:0;margin:0 12px;padding:6px 10px;border:1px solid #1e3a5f;border-radius:8px;background:#fff;color:#1e3a5f;font-size:13px;cursor:pointer;}
 .list-item-main{flex:1;padding:10px 0;cursor:pointer;}
 .list-item-name{font-size:16px;font-weight:500;color:#1c1c1e;margin-bottom:5px;}
 .cls-status-row{display:flex;flex-wrap:wrap;gap:5px;}
@@ -817,7 +818,8 @@ function renderEvList(){
       var dotClass=done[m]?'dot-green':(draft[m]?'dot-yellow':'dot-gray');
       return '<span class="cls-dot-item"><span class="dot-sm '+dotClass+'"></span>'+m+'</span>';
     }).join('');
-    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div>';
+    item.innerHTML='<div class="drag-handle">☰</div><div class="list-item-main"><div class="list-item-name">'+ev.name+'</div><div class="cls-status-row">'+dots+'</div></div><button class="ev-edit-btn" title="記入者・行事名を編集">✎ 編集</button>';
+    item.querySelector('.ev-edit-btn').addEventListener('click',function(e){ e.stopPropagation(); openEditModal(idx); });
 
     // ドラッグ
     item.addEventListener('dragstart',function(e){ dragSrcIdx=idx; e.dataTransfer.effectAllowed='move'; });
